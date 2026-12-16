@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Wyntrix Library</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23006b5b'/%3E%3Cpath d='M6 6h5v12H6zM13 6h5v12h-5z' fill='%23ffffff' opacity='.9'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div class="app">
+    <aside class="sidebar">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v16.5H6.5A2.5 2.5 0 0 0 4 22V5.5Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 7h7M8 10.5h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            </span>
+            <span class="brand-text">
+                <strong>Wyntrix</strong>
+                <small>Library</small>
+            </span>
+        </div>
+
+        <nav class="nav" aria-label="Sections">
+            <button class="nav-item" data-view="dashboard" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/></svg>
+                <span>Dashboard</span>
+            </button>
+            <button class="nav-item" data-view="books" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5v-15Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 7h6M9 10h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>
+                <span>Books</span>
+            </button>
+            <button class="nav-item" data-view="members" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 13.8c2.1.9 3.5 2.9 3.5 5.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                <span>Members</span>
+            </button>
+            <button class="nav-item" data-view="loans" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Borrowing</span>
+            </button>
+        </nav>
+
+        <div class="sidebar-foot">
+            <span>One desk, one catalogue</span>
+            <span class="version">v1.0.0</span>
+        </div>
+    </aside>
+
+    <div class="shell">
+        <header class="topbar">
+            <div class="heading">
+                <h1 id="page-title">Dashboard</h1>
+                <p id="page-subtitle">The library at a glance</p>
+            </div>
+            <div class="topbar-actions">
+                <button id="refresh" class="btn ghost" type="button" title="Reload this page">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    Refresh
+                </button>
+                <button id="theme-toggle" class="btn ghost toggle" type="button" aria-pressed="false">
+                    <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="currentColor"/></svg>
+                    <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                    <span>Dark mode</span>
+                </button>
+            </div>
+        </header>
+
+        <main id="view" class="view" aria-live="polite"></main>
+    </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<dialog id="dialog" class="dialog"></dialog>
+
+<script src="assets/app.js"></script>
+</body>
+</html>
