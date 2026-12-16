@@ -46,6 +46,9 @@ public class User {
     @Column(nullable = false)
     private LocalDate joinedOn = LocalDate.now();
 
+    /** Set when the member leaves the borrowers list. The row stays so loan history still points at it. */
+    private LocalDate retiredOn;
+
     public User() {
     }
 
@@ -95,5 +98,13 @@ public class User {
 
     public void setJoinedOn(LocalDate joinedOn) {
         this.joinedOn = joinedOn;
+    }
+
+    public LocalDate getRetiredOn() {
+        return retiredOn;
+    }
+
+    public void setRetiredOn(LocalDate retiredOn) {
+        this.retiredOn = retiredOn;
     }
 }

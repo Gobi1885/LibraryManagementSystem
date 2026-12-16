@@ -42,7 +42,9 @@ fi
 mkdir -p data
 
 LIBRARY_PORT=${LIBRARY_PORT:-8080}
-URL="http://localhost:$LIBRARY_PORT"
+SCHEME="http"
+if [ -n "${LIBRARY_SSL_KEYSTORE:-}" ]; then SCHEME="https"; fi
+URL="$SCHEME://localhost:$LIBRARY_PORT"
 
 # Open the browser a few seconds later, once Spring has had time to start.
 (

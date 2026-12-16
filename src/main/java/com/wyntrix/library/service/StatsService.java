@@ -25,10 +25,10 @@ public class StatsService {
 
     public StatsResponse current() {
         return new StatsResponse(
-                books.count(),
+                books.countByRetiredOnIsNull(),
                 books.sumTotalCopies(),
                 books.sumAvailableCopies(),
-                users.count(),
+                users.countByRetiredOnIsNull(),
                 loans.countByReturnedOnIsNull(),
                 loans.countByReturnedOnIsNullAndDueOnBefore(LocalDate.now()),
                 loans.countByReturnedOnIsNotNull());

@@ -32,13 +32,24 @@ const fmtDate = (iso) => {
         : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
+const PAGE_SIZE = 25;
+
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
+const csrfToken = () => {
+    const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : '';
+};
+
 async function api(path, options = {}) {
-    const response = await fetch('/api' + path, {
-        headers: { 'Content-Type': 'application/json' },
-        ...options
-    });
+    const method = (options.method || 'GET').toUpperCase();
+    const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+    if (method !== 'GET') headers['X-XSRF-TOKEN'] = csrfToken();
+    const response = await fetch('/api' + path, { ...options, headers, credentials: 'same-origin' });
+    if (response.status === 401) {
+        window.location.href = '/login.html';
+        throw new Error('Please sign in to continue.');
+    }
     if (response.status === 204) return null;
     const body = await response.json().catch(() => null);
     if (!response.ok) {
@@ -47,6 +58,26 @@ async function api(path, options = {}) {
         throw error;
     }
     return body;
+}
+
+function pagerControls(page, totalPages) {
+    const disabled = (direction) => (direction === 'prev' ? page <= 1 : page >= totalPages) ? 'disabled' : '';
+    return `<button class="btn small ghost" type="button" data-page="prev" ${disabled('prev')}>Previous</button>
+        <span class="pager-info">Page ${esc(page)} of ${esc(totalPages)}</span>
+        <button class="btn small ghost" type="button" data-page="next" ${disabled('next')}>Next</button>`;
+}
+
+function signOut() {
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '/logout';
+    const token = document.createElement('input');
+    token.type = 'hidden';
+    token.name = '_csrf';
+    token.value = csrfToken();
+    form.appendChild(token);
+    document.body.appendChild(form);
+    form.submit();
 }
 
 const reportError = (error) => toast(error.message, 'error');
@@ -148,9 +179,13 @@ async function refresh() {
 
 async function renderDashboard(view) {
     state.reload = () => renderView('dashboard');
-    const [stats, loans] = await Promise.all([api('/stats'), api('/loans')]);
-    const recent = loans.slice(0, 6);
-    const overdue = loans.filter((loan) => loan.status === 'OVERDUE');
+    const [stats, recentPage, overduePage] = await Promise.all([
+        api('/stats'),
+        api('/loans?size=6'),
+        api('/loans?status=overdue&size=100')
+    ]);
+    const recent = recentPage.items;
+    const overdue = overduePage.items;
 
     view.innerHTML = `
         <section class="stat-grid">
@@ -168,7 +203,12 @@ async function renderDashboard(view) {
             </article>
             <article class="card">
                 <h2>Needs attention</h2>
-                ${overdue.length ? overdue.map(overdueRow).join('') : '<p class="empty-state">Nothing is overdue. Good.</p>'}
+                ${overdue.length
+                    ? overdue.map(overdueRow).join('')
+                        + (stats.overdueLoans > overdue.length
+                            ? `<p class="table-count">Showing the first ${overdue.length} of ${stats.overdueLoans} overdue loans.</p>`
+                            : '')
+                    : '<p class="empty-state">Nothing is overdue. Good.</p>'}
             </article>
         </section>`;
 
@@ -200,7 +240,7 @@ function overdueRow(loan) {
             <strong>${esc(loan.bookTitle)}</strong>
             <span>${esc(loan.userName)} · ${plural(loan.daysOverdue, 'day')} late</span>
         </div>
-        <button class="btn small tonal" type="button" data-return="${loan.id}">Return</button>
+        <button class="btn small tonal write-only" type="button" data-return="${loan.id}">Return</button>
     </div>`;
 }
 
@@ -231,7 +271,7 @@ async function renderBooks(view) {
                 <option value="unavailable">All out</option>
             </select>
             <span class="spacer"></span>
-            <button class="btn primary" id="add-book" type="button">Add book</button>
+            <button class="btn primary write-only" id="add-book" type="button">Add book</button>
         </div>
         <div class="table-wrap">
             <table>
@@ -248,34 +288,51 @@ async function renderBooks(view) {
                 <tbody id="book-rows"></tbody>
             </table>
         </div>
-        <p class="table-count" id="book-count"></p>`;
+        <div class="pager">
+            <p class="table-count" id="book-count"></p>
+            <span class="pager-controls" id="book-pager"></span>
+        </div>`;
 
     const search = $('#book-search');
     const category = $('#book-category');
     const availability = $('#book-availability');
     const rows = $('#book-rows');
     const count = $('#book-count');
+    const pager = $('#book-pager');
+    let page = 1;
 
     const reload = async () => {
         const params = new URLSearchParams({
             q: search.value.trim(),
             category: category.value,
-            availability: availability.value
+            availability: availability.value,
+            page,
+            size: PAGE_SIZE
         });
-        const books = await api('/books?' + params);
+        const result = await api('/books?' + params);
+        const books = result.items;
         rows.innerHTML = books.length
             ? books.map(bookRow).join('')
             : '<tr><td colspan="6" class="empty">No books match these filters.</td></tr>';
-        count.textContent = plural(books.length, 'title');
+        count.textContent = plural(result.totalItems, 'title');
+        page = result.page;
+        pager.innerHTML = pagerControls(result.page, result.totalPages);
     };
 
     let timer = null;
     search.addEventListener('input', () => {
         clearTimeout(timer);
+        page = 1;
         timer = setTimeout(() => reload().catch(reportError), 200);
     });
-    category.addEventListener('change', () => reload().catch(reportError));
-    availability.addEventListener('change', () => reload().catch(reportError));
+    category.addEventListener('change', () => { page = 1; reload().catch(reportError); });
+    availability.addEventListener('change', () => { page = 1; reload().catch(reportError); });
+    pager.addEventListener('click', (event) => {
+        const button = event.target.closest('button[data-page]');
+        if (!button) return;
+        page += button.dataset.page === 'next' ? 1 : -1;
+        reload().catch(reportError);
+    });
     $('#add-book').addEventListener('click', () => openBookForm(null));
 
     rows.addEventListener('click', (event) => {
@@ -284,7 +341,7 @@ async function renderBooks(view) {
         const id = Number(button.dataset.id);
         if (button.dataset.action === 'borrow') openBorrowDialog(id, null);
         if (button.dataset.action === 'edit') openBookForm(id);
-        if (button.dataset.action === 'delete') deleteBook(id);
+        if (button.dataset.action === 'retire') retireBook(id);
     });
 
     state.reload = reload;
@@ -299,11 +356,11 @@ function bookRow(book) {
         <td>${esc(book.category || '—')}</td>
         <td>${esc(book.isbn)}</td>
         <td><strong>${esc(book.availableCopies)}</strong> / ${esc(book.totalCopies)}</td>
-        <td class="actions">
+        <td class="actions write-only">
             <button class="btn small tonal" type="button" data-action="borrow" data-id="${book.id}"
                 ${book.available ? '' : 'disabled'} title="${book.available ? 'Borrow a copy' : 'Every copy is out'}">Borrow</button>
             <button class="btn small ghost" type="button" data-action="edit" data-id="${book.id}">Edit</button>
-            <button class="btn small text danger" type="button" data-action="delete" data-id="${book.id}">Delete</button>
+            <button class="btn small text danger" type="button" data-action="retire" data-id="${book.id}" title="Retire this book and keep its loan history">Retire</button>
         </td>
     </tr>`;
 }
@@ -370,14 +427,15 @@ async function openBookForm(id) {
     });
 }
 
-async function deleteBook(id) {
+async function retireBook(id) {
     if (!await confirmDialog({
-        title: 'Delete this book?',
-        message: 'The catalogue entry and its returned loan history will be removed. This cannot be undone.'
+        title: 'Retire this book?',
+        message: 'The book leaves the catalogue. Its loan history stays in the records. This cannot be undone.',
+        label: 'Retire'
     })) return;
     try {
         await api(`/books/${id}`, { method: 'DELETE' });
-        toast('Book deleted.');
+        toast('Book retired.');
         await refresh();
     } catch (error) {
         toast(error.message, 'error');
@@ -391,7 +449,7 @@ async function renderMembers(view) {
         <div class="toolbar">
             <input id="member-search" class="input search" type="search" placeholder="Search name, email or phone…" aria-label="Search members">
             <span class="spacer"></span>
-            <button class="btn primary" id="add-member" type="button">Add member</button>
+            <button class="btn primary write-only" id="add-member" type="button">Add member</button>
         </div>
         <div class="table-wrap">
             <table class="members">
@@ -408,24 +466,40 @@ async function renderMembers(view) {
                 <tbody id="member-rows"></tbody>
             </table>
         </div>
-        <p class="table-count" id="member-count"></p>`;
+        <div class="pager">
+            <p class="table-count" id="member-count"></p>
+            <span class="pager-controls" id="member-pager"></span>
+        </div>`;
 
     const search = $('#member-search');
     const rows = $('#member-rows');
     const count = $('#member-count');
+    const pager = $('#member-pager');
+    let page = 1;
 
     const reload = async () => {
-        const members = await api('/members?' + new URLSearchParams({ q: search.value.trim() }));
+        const params = new URLSearchParams({ q: search.value.trim(), page, size: PAGE_SIZE });
+        const result = await api('/members?' + params);
+        const members = result.items;
         rows.innerHTML = members.length
             ? members.map(memberRow).join('')
             : '<tr><td colspan="6" class="empty">No members match this search.</td></tr>';
-        count.textContent = plural(members.length, 'member');
+        count.textContent = plural(result.totalItems, 'member');
+        page = result.page;
+        pager.innerHTML = pagerControls(result.page, result.totalPages);
     };
 
     let timer = null;
     search.addEventListener('input', () => {
         clearTimeout(timer);
+        page = 1;
         timer = setTimeout(() => reload().catch(reportError), 200);
+    });
+    pager.addEventListener('click', (event) => {
+        const button = event.target.closest('button[data-page]');
+        if (!button) return;
+        page += button.dataset.page === 'next' ? 1 : -1;
+        reload().catch(reportError);
     });
     $('#add-member').addEventListener('click', () => openMemberForm(null));
 
@@ -435,7 +509,7 @@ async function renderMembers(view) {
         const id = Number(button.dataset.id);
         if (button.dataset.action === 'borrow') openBorrowDialog(null, id);
         if (button.dataset.action === 'edit') openMemberForm(id);
-        if (button.dataset.action === 'delete') deleteMember(id);
+        if (button.dataset.action === 'retire') retireMember(id);
     });
 
     state.reload = reload;
@@ -450,10 +524,10 @@ function memberRow(member) {
         <td><span class="badge role">${esc(member.role === 'LIBRARIAN' ? 'Librarian' : 'Member')}</span></td>
         <td>${fmtDate(member.joinedOn)}</td>
         <td>${esc(member.activeLoans)}</td>
-        <td class="actions">
+        <td class="actions write-only">
             <button class="btn small tonal" type="button" data-action="borrow" data-id="${member.id}">Borrow</button>
             <button class="btn small ghost" type="button" data-action="edit" data-id="${member.id}">Edit</button>
-            <button class="btn small text danger" type="button" data-action="delete" data-id="${member.id}">Delete</button>
+            <button class="btn small text danger" type="button" data-action="retire" data-id="${member.id}" title="Retire this member and keep their loan history">Retire</button>
         </td>
     </tr>`;
 }
@@ -507,14 +581,15 @@ async function openMemberForm(id) {
     });
 }
 
-async function deleteMember(id) {
+async function retireMember(id) {
     if (!await confirmDialog({
-        title: 'Delete this member?',
-        message: 'The member and their loan history will be removed. Return any books they still hold first.'
+        title: 'Retire this member?',
+        message: 'The member leaves the borrowers list. Their loan history stays in the records. Return any books they still hold first.',
+        label: 'Retire'
     })) return;
     try {
         await api(`/members/${id}`, { method: 'DELETE' });
-        toast('Member deleted.');
+        toast('Member retired.');
         await refresh();
     } catch (error) {
         toast(error.message, 'error');
@@ -534,7 +609,7 @@ async function renderLoans(view) {
                     <button class="tab ${index === 0 ? 'active' : ''}" type="button" data-status="${value}" role="tab">${label}</button>`).join('')}
             </div>
             <span class="spacer"></span>
-            <button class="btn primary" id="new-loan" type="button">Borrow a book</button>
+            <button class="btn primary write-only" id="new-loan" type="button">Borrow a book</button>
         </div>
         <div class="table-wrap">
             <table>
@@ -551,26 +626,42 @@ async function renderLoans(view) {
                 <tbody id="loan-rows"></tbody>
             </table>
         </div>
-        <p class="table-count" id="loan-count"></p>`;
+        <div class="pager">
+            <p class="table-count" id="loan-count"></p>
+            <span class="pager-controls" id="loan-pager"></span>
+        </div>`;
 
     const rows = $('#loan-rows');
     const count = $('#loan-count');
+    const pager = $('#loan-pager');
     let status = 'all';
+    let page = 1;
 
     const reload = async () => {
-        const loans = await api('/loans?' + new URLSearchParams({ status }));
+        const params = new URLSearchParams({ status, page, size: PAGE_SIZE });
+        const result = await api('/loans?' + params);
+        const loans = result.items;
         rows.innerHTML = loans.length
             ? loans.map(loanRow).join('')
             : '<tr><td colspan="6" class="empty">No loans in this view.</td></tr>';
-        count.textContent = plural(loans.length, 'loan');
+        count.textContent = plural(result.totalItems, 'loan');
+        page = result.page;
+        pager.innerHTML = pagerControls(result.page, result.totalPages);
     };
 
     $$('.tab', view).forEach((tab) => {
         tab.addEventListener('click', () => {
             status = tab.dataset.status;
+            page = 1;
             $$('.tab', view).forEach((other) => other.classList.toggle('active', other === tab));
             reload().catch(reportError);
         });
+    });
+    pager.addEventListener('click', (event) => {
+        const button = event.target.closest('button[data-page]');
+        if (!button) return;
+        page += button.dataset.page === 'next' ? 1 : -1;
+        reload().catch(reportError);
     });
     $('#new-loan').addEventListener('click', () => openBorrowDialog(null, null));
 
@@ -593,7 +684,7 @@ function loanRow(loan) {
         <td>${fmtDate(loan.borrowedOn)}</td>
         <td>${fmtDate(loan.dueOn)}${late}</td>
         <td><span class="badge ${badge}">${label}</span></td>
-        <td class="actions">
+        <td class="actions write-only">
             ${loan.status === 'RETURNED'
                 ? `<span class="sub">Returned ${fmtDate(loan.returnedOn)}</span>`
                 : `<button class="btn small tonal" type="button" data-return="${loan.id}">Return</button>`}
@@ -605,10 +696,12 @@ async function openBorrowDialog(bookId, userId) {
     let books;
     let members;
     try {
-        [books, members] = await Promise.all([
-            api('/books?availability=available'),
-            api('/members')
+        const [bookPage, memberPage] = await Promise.all([
+            api('/books?availability=available&size=500'),
+            api('/members?size=500')
         ]);
+        books = bookPage.items;
+        members = memberPage.items;
     } catch (error) {
         toast(error.message, 'error');
         return;
@@ -680,12 +773,21 @@ async function renderView(name) {
     }
 }
 
-function init() {
+async function init() {
     initTheme();
     $$('.nav-item').forEach((item) => {
         item.addEventListener('click', () => renderView(item.dataset.view));
     });
     $('#refresh').addEventListener('click', () => refresh().catch(reportError));
+    $('#sign-out').addEventListener('click', signOut);
+    try {
+        const me = await api('/auth/me');
+        const librarian = me.role === 'LIBRARIAN';
+        document.body.classList.toggle('read-only', !librarian);
+        $('#session-user').textContent = librarian ? me.username : me.username + ' · view only';
+    } catch (error) {
+        return;
+    }
     renderView('dashboard');
 }
 

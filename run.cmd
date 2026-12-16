@@ -30,10 +30,12 @@ if not defined JAVA_BIN (
 
 if not exist "data" mkdir "data"
 if not defined LIBRARY_PORT set "LIBRARY_PORT=8080"
+set "SCHEME=http"
+if defined LIBRARY_SSL_KEYSTORE set "SCHEME=https"
 
-echo Starting Wyntrix Library at http://localhost:%LIBRARY_PORT%
+echo Starting Wyntrix Library at %SCHEME%://localhost:%LIBRARY_PORT%
 echo Keep this window open while you use the app. Press Ctrl+C to stop the server.
-start "" /b powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 5; Start-Process 'http://localhost:%LIBRARY_PORT%'"
+start "" /b powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 5; Start-Process '%SCHEME%://localhost:%LIBRARY_PORT%'"
 
 "%JAVA_BIN%" %JAVA_OPTS% -jar "%JAR%"
 if errorlevel 1 pause

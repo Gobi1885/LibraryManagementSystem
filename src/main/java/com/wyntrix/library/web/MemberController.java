@@ -1,5 +1,6 @@
 package com.wyntrix.library.web;
 
+import com.wyntrix.library.dto.PageResponse;
 import com.wyntrix.library.dto.UserRequest;
 import com.wyntrix.library.dto.UserResponse;
 import com.wyntrix.library.service.UserService;
@@ -16,8 +17,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 /**
  * Member endpoints. The domain still calls them users, but the library desk
  * calls them members, so the public API uses that word.
@@ -33,8 +32,10 @@ public class MemberController {
     }
 
     @GetMapping
-    public List<UserResponse> search(@RequestParam(required = false) String q) {
-        return users.search(q);
+    public PageResponse<UserResponse> search(@RequestParam(required = false) String q,
+                                             @RequestParam(defaultValue = "1") int page,
+                                             @RequestParam(defaultValue = "25") int size) {
+        return users.search(q, page, size);
     }
 
     @GetMapping("/{id}")
@@ -53,9 +54,10 @@ public class MemberController {
         return users.update(id, request);
     }
 
+    /** Takes the member off the borrowers list. The loan history is kept. */
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        users.delete(id);
+    public void retire(@PathVariable Long id) {
+        users.retire(id);
     }
 }

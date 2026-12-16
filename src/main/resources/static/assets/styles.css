@@ -697,6 +697,82 @@ label.field {
     padding-top: 4px;
 }
 
+/* ---------- Pager, session and sign-in ---------- */
+
+.pager {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.pager .table-count {
+    margin: 0 auto 0 0;
+}
+
+.pager-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.pager-info,
+.session-user {
+    font-size: 12.5px;
+    color: var(--on-surface-variant);
+    white-space: nowrap;
+}
+
+body.read-only .write-only,
+body.read-only th.actions {
+    display: none !important;
+}
+
+.login-page {
+    display: grid;
+    place-items: center;
+    min-height: 100vh;
+    padding: 24px;
+}
+
+.login-card {
+    width: min(400px, 100%);
+    padding: 28px 26px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.login-card .brand {
+    padding: 0;
+}
+
+/* The sidebar hides the brand text on small screens; the sign-in card keeps it. */
+.login-card .brand-text {
+    display: flex;
+}
+
+.login-card h1 {
+    font-size: 21px;
+    letter-spacing: -0.01em;
+}
+
+.login-card .dialog-form {
+    padding: 0;
+    gap: 12px;
+}
+
+.login-note {
+    font-size: 13.5px;
+    color: var(--on-surface-variant);
+}
+
+.login-card .btn.primary {
+    width: 100%;
+    margin-top: 4px;
+}
+
 /* ---------- Toast ---------- */
 
 .toast {

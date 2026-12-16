@@ -2,6 +2,7 @@ package com.wyntrix.library.web;
 
 import com.wyntrix.library.dto.LoanRequest;
 import com.wyntrix.library.dto.LoanResponse;
+import com.wyntrix.library.dto.PageResponse;
 import com.wyntrix.library.service.LoanService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -13,8 +14,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 /** Loan endpoints: the ledger, borrowing a copy and marking it returned. */
 @RestController
@@ -28,8 +27,10 @@ public class LoanController {
     }
 
     @GetMapping
-    public List<LoanResponse> search(@RequestParam(required = false) String status) {
-        return loans.search(status);
+    public PageResponse<LoanResponse> search(@RequestParam(required = false) String status,
+                                             @RequestParam(defaultValue = "1") int page,
+                                             @RequestParam(defaultValue = "25") int size) {
+        return loans.search(status, page, size);
     }
 
     @PostMapping

@@ -3,6 +3,7 @@ package com.wyntrix.library.service;
 import com.wyntrix.library.domain.Book;
 import com.wyntrix.library.dto.BookRequest;
 import com.wyntrix.library.dto.BookResponse;
+import com.wyntrix.library.dto.PageResponse;
 import com.wyntrix.library.repository.BookRepository;
 import com.wyntrix.library.repository.LoanRepository;
 import com.wyntrix.library.error.BusinessException;
@@ -10,6 +11,7 @@ import com.wyntrix.library.error.NotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 
@@ -25,16 +27,13 @@ public class BookService {
         this.loans = loans;
     }
 
-    public List<BookResponse> search(String q, String category, String availability) {
+    public PageResponse<BookResponse> search(String q, String category, String availability, int page, int size) {
         String mode = availability == null ? "all" : availability.toLowerCase(Locale.ROOT);
-        return books.search(text(q), text(category)).stream()
-                .filter(book -> switch (mode) {
-                    case "available" -> book.getAvailableCopies() > 0;
-                    case "unavailable" -> book.getAvailableCopies() <= 0;
-                    default -> true;
-                })
-                .map(BookResponse::from)
-                .toList();
+        if (!mode.equals("available") && !mode.equals("unavailable")) {
+            mode = "all";
+        }
+        return PageResponse.from(books.search(text(q), text(category), mode, PageResponse.pageable(page, size))
+                .map(BookResponse::from));
     }
 
     public BookResponse get(Long id) {
@@ -59,7 +58,10 @@ public class BookService {
 
     @Transactional
     public BookResponse update(Long id, BookRequest request) {
-        Book book = find(id);
+        Book book = lock(id);
+        if (book.getRetiredOn() != null) {
+            throw new BusinessException("\"" + book.getTitle() + "\" is retired and cannot be edited");
+        }
         String isbn = request.isbn().trim();
         if (books.existsByIsbnIgnoreCaseAndIdNot(isbn, id)) {
             throw new BusinessException("A book with ISBN " + isbn + " already exists");
@@ -74,20 +76,32 @@ public class BookService {
         return BookResponse.from(books.save(book));
     }
 
+    /**
+     * Takes the book out of the catalogue. The row and its loan history stay in
+     * the database, so returned loans still show the title. Refused while any
+     * copy is on loan.
+     */
     @Transactional
-    public void delete(Long id) {
-        Book book = find(id);
+    public void retire(Long id) {
+        Book book = lock(id);
+        if (book.getRetiredOn() != null) {
+            return;
+        }
         long onLoan = loans.countByBookIdAndReturnedOnIsNull(id);
         if (onLoan > 0) {
-            throw new BusinessException("\"" + book.getTitle() + "\" cannot be deleted while "
+            throw new BusinessException("\"" + book.getTitle() + "\" cannot be retired while "
                     + onLoan + " copy/copies are on loan");
         }
-        loans.deleteByBookId(id);
-        books.delete(book);
+        book.setRetiredOn(LocalDate.now());
+        books.save(book);
     }
 
     private Book find(Long id) {
         return books.findById(id).orElseThrow(() -> NotFoundException.book(id));
+    }
+
+    private Book lock(Long id) {
+        return books.findByIdForUpdate(id).orElseThrow(() -> NotFoundException.book(id));
     }
 
     private void apply(Book book, BookRequest request) {

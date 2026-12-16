@@ -17,4 +17,14 @@ public record BookRequest(
         @NotNull(message = "Total copies is required") @Min(value = 1, message = "Total copies must be at least 1")
         @Max(value = 10000, message = "Total copies is too high") Integer totalCopies,
         @Size(max = 1000, message = "Description is too long") String description) {
+
+    /** Trims pasted values before validation, so trailing spaces do not count against the limits. */
+    public BookRequest {
+        title = title == null ? null : title.trim();
+        author = author == null ? null : author.trim();
+        isbn = isbn == null ? null : isbn.trim();
+        category = category == null ? null : category.trim();
+        publisher = publisher == null ? null : publisher.trim();
+        description = description == null ? null : description.trim();
+    }
 }

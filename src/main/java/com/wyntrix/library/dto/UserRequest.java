@@ -10,4 +10,11 @@ public record UserRequest(
         @jakarta.validation.constraints.Size(max = 160, message = "Email is too long") String email,
         @jakarta.validation.constraints.Size(max = 30, message = "Phone is too long") String phone,
         Role role) {
+
+    /** Trims pasted values before validation, so spaces around an email do not reject it. */
+    public UserRequest {
+        name = name == null ? null : name.trim();
+        email = email == null ? null : email.trim();
+        phone = phone == null ? null : phone.trim();
+    }
 }

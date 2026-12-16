@@ -12,6 +12,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import java.time.LocalDate;
+
 @Entity
 @Table(name = "books")
 public class Book {
@@ -62,6 +64,9 @@ public class Book {
     @Size(max = 1000)
     @Column(length = 1000)
     private String description;
+
+    /** Set when the book leaves the catalogue. The row stays so loan history still points at it. */
+    private LocalDate retiredOn;
 
     public Book() {
     }
@@ -144,5 +149,13 @@ public class Book {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public LocalDate getRetiredOn() {
+        return retiredOn;
+    }
+
+    public void setRetiredOn(LocalDate retiredOn) {
+        this.retiredOn = retiredOn;
     }
 }

@@ -2,6 +2,7 @@ package com.wyntrix.library.web;
 
 import com.wyntrix.library.dto.BookRequest;
 import com.wyntrix.library.dto.BookResponse;
+import com.wyntrix.library.dto.PageResponse;
 import com.wyntrix.library.service.BookService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -30,10 +31,12 @@ public class BookController {
     }
 
     @GetMapping
-    public List<BookResponse> search(@RequestParam(required = false) String q,
-                                     @RequestParam(required = false) String category,
-                                     @RequestParam(required = false) String availability) {
-        return books.search(q, category, availability);
+    public PageResponse<BookResponse> search(@RequestParam(required = false) String q,
+                                             @RequestParam(required = false) String category,
+                                             @RequestParam(required = false) String availability,
+                                             @RequestParam(defaultValue = "1") int page,
+                                             @RequestParam(defaultValue = "25") int size) {
+        return books.search(q, category, availability, page, size);
     }
 
     @GetMapping("/categories")
@@ -57,9 +60,10 @@ public class BookController {
         return books.update(id, request);
     }
 
+    /** Takes the book out of the catalogue. The loan history is kept. */
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        books.delete(id);
+    public void retire(@PathVariable Long id) {
+        books.retire(id);
     }
 }

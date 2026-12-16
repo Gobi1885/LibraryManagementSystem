@@ -19,6 +19,16 @@ If port 8080 is already in use, pick another one:
   Windows:  set LIBRARY_PORT=8081 && run.cmd
   Linux:    LIBRARY_PORT=8081 ./run.sh
 
+SIGN IN
+-------
+The app asks for a username and password. The username is librarian. Set the
+password before you start:
+  Windows:  set LIBRARY_PASSWORD=my-desk-pass && run.cmd
+  Linux:    LIBRARY_PASSWORD=my-desk-pass ./run.sh
+If LIBRARY_PASSWORD is not set, the app makes a random password on each
+start and prints it in the console. Set LIBRARY_VIEW_PASSWORD to add a
+read-only account called viewer that can look but not change anything.
+
 WHERE THE DATA LIVES
 --------------------
 Everything is stored in one file: data\librarydb.mv.db on Windows,
@@ -40,8 +50,23 @@ DARK MODE
 Use the Dark mode switch in the top right corner. The app remembers your
 choice. Until you pick one, it follows your system setting.
 
-NETWORK ACCESS
---------------
+NETWORK ACCESS AND HTTPS
+------------------------
 The server listens on localhost only. To reach it from another machine on
 your network, start it with LIBRARY_ADDRESS=0.0.0.0 and open the port in the
-firewall. There is no login, so do that only on a network you trust.
+firewall. Traffic is plain HTTP. To turn on HTTPS, make a keystore once and
+point the app at it:
+
+  keytool -genkeypair -alias desk -keyalg RSA -storetype PKCS12 \
+    -keystore desk.p12 -storepass changeit -dname "CN=localhost" -validity 365
+  Windows: set LIBRARY_SSL_KEYSTORE=desk.p12 && set LIBRARY_SSL_PASSWORD=changeit && run.cmd
+  Linux:   LIBRARY_SSL_KEYSTORE=./desk.p12 LIBRARY_SSL_PASSWORD=changeit ./run.sh
+
+The app then opens at https://localhost:8080. A self-signed certificate makes
+the browser show a warning until you accept it.
+
+RETIRE, NOT DELETE
+------------------
+Retire on a book or a member takes the record out of the lists and keeps its
+loan history. You cannot retire a book or member that still has a book on
+loan.
